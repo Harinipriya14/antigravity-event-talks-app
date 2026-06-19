@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Track Google Cloud BigQuery release notes in a clean, modern dashboard. Search, filter, and share updates directly to Twitter.">
+    <title>BigQuery Release Notes Tracker</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="dark-theme">
+    <!-- Background glow elements for rich aesthetics -->
+    <div class="glow-orb orb-1"></div>
+    <div class="glow-orb orb-2"></div>
+
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-logo-container">
+                <img src="{{ url_for('static', filename='logo.jpg') }}" alt="BigQuery Tracker Logo" class="header-logo" id="headerLogoImg">
+                <div class="header-title-area">
+                    <h1 class="main-title">BigQuery Release Tracker</h1>
+                    <p class="subtitle">Stay updated with the latest Google Cloud BigQuery release notes</p>
+                </div>
+            </div>
+            
+            <div class="header-actions">
+                <button id="themeToggleBtn" class="action-btn-circle" title="Toggle Theme" aria-label="Toggle Theme">
+                    <i class="fas fa-sun theme-icon-light"></i>
+                    <i class="fas fa-moon theme-icon-dark"></i>
+                </button>
+                <button id="refreshFeedBtn" class="refresh-btn">
+                    <i class="fas fa-sync-alt" id="refreshSpinner"></i>
+                    <span>Refresh Feed</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Stats Bar -->
+        <section class="stats-section" aria-label="Release Statistics">
+            <div class="stat-card" id="statTotal">
+                <div class="stat-icon-wrapper blue-glow"><i class="fas fa-clipboard-list"></i></div>
+                <div class="stat-info">
+                    <span class="stat-value" id="valTotal">0</span>
+                    <span class="stat-label">Total Updates</span>
+                </div>
+            </div>
+            <div class="stat-card" id="statFeatures">
+                <div class="stat-icon-wrapper green-glow"><i class="fas fa-rocket"></i></div>
+                <div class="stat-info">
+                    <span class="stat-value" id="valFeatures">0</span>
+                    <span class="stat-label">Features</span>
+                </div>
+            </div>
+            <div class="stat-card" id="statAnnouncements">
+                <div class="stat-icon-wrapper purple-glow"><i class="fas fa-bullhorn"></i></div>
+                <div class="stat-info">
+                    <span class="stat-value" id="valAnnouncements">0</span>
+                    <span class="stat-label">Announcements</span>
+                </div>
+            </div>
+            <div class="stat-card" id="statIssues">
+                <div class="stat-icon-wrapper red-glow"><i class="fas fa-exclamation-triangle"></i></div>
+                <div class="stat-info">
+                    <span class="stat-value" id="valIssues">0</span>
+                    <span class="stat-label">Issues</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Control Bar (Filters & Search) -->
+        <section class="controls-section" aria-label="Search and Filter Controls">
+            <div class="search-box-wrapper">
+                <i class="fas fa-search search-icon"></i>
+                <input type="text" id="searchInput" placeholder="Search updates (e.g. Gemini, autonomous, embedding)..." aria-label="Search release notes">
+                <button id="clearSearchBtn" class="clear-search-btn" style="display: none;" aria-label="Clear Search">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <div class="filters-wrapper">
+                <div class="type-filter-pills" id="typeFilterContainer" role="group" aria-label="Filter by type">
+                    <button class="filter-pill active" data-type="all">All</button>
+                    <button class="filter-pill" data-type="Feature">Features</button>
+                    <button class="filter-pill" data-type="Announcement">Announcements</button>
+                    <button class="filter-pill" data-type="Issue">Issues</button>
+                </div>
+                
+                <div class="metadata-info">
+                    <span id="lastUpdatedTime">Last sync: Loading...</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Feed / Timeline -->
+        <main class="feed-container">
+            <div class="feed-header">
+                <h2 id="feedHeading">Latest Release Notes</h2>
+                <div class="selection-control-bar" id="selectionControlBar" style="display: none;">
+                    <span id="selectedCountText">0 items selected</span>
+                    <button id="tweetSelectedBtn" class="btn-primary btn-sm">
+                        <i class="fab fa-twitter"></i> Tweet Selection
+                    </button>
+                    <button id="clearSelectionBtn" class="btn-outline btn-sm">Clear</button>
+                </div>
+                <div class="view-toggle">
+                    <button id="viewGridBtn" class="view-btn active" title="Grid View" aria-label="Grid View"><i class="fas fa-th-large"></i></button>
+                    <button id="viewTimelineBtn" class="view-btn" title="Timeline View" aria-label="Timeline View"><i class="fas fa-list"></i></button>
+                </div>
+            </div>
+
+            <!-- Loader -->
+            <div id="feedLoader" class="feed-loader">
+                <div class="spinner-large"></div>
+                <p>Fetching BigQuery release notes...</p>
+            </div>
+
+            <!-- Error State -->
+            <div id="errorState" class="error-state" style="display: none;">
+                <i class="fas fa-exclamation-circle error-icon"></i>
+                <h3>Oops! Something went wrong</h3>
+                <p id="errorText">Could not load the release notes feed.</p>
+                <button id="retryLoadBtn" class="btn-primary"><i class="fas fa-redo"></i> Retry</button>
+            </div>
+
+            <!-- Empty State -->
+            <div id="emptyState" class="empty-state" style="display: none;">
+                <i class="fas fa-folder-open empty-icon"></i>
+                <h3>No updates found</h3>
+                <p>Try adjusting your search terms or filters.</p>
+                <button id="resetFiltersBtn" class="btn-outline">Reset Filters</button>
+            </div>
+
+            <!-- Feed Grid/List -->
+            <div id="notesFeed" class="notes-feed grid-view">
+                <!-- Rendered dynamically by JavaScript -->
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="app-footer">
+            <p>BigQuery Release Notes Tracker &bull; Powered by Google Cloud RSS Feed</p>
+            <p class="footer-links">
+                <a href="https://docs.cloud.google.com/feeds/bigquery-release-notes.xml" target="_blank" rel="noopener">Original RSS Feed</a> &bull;
+                <a href="https://cloud.google.com/bigquery/docs/release-notes" target="_blank" rel="noopener">Official Documentation</a>
+            </p>
+        </footer>
+    </div>
+
+    <!-- TWEET COMPOSER MODAL -->
+    <div id="tweetModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle" style="display: none;">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="modalTitle"><i class="fab fa-twitter modal-twitter-icon"></i> Compose Tweet</h3>
+                <button id="closeModalBtn" class="close-modal-btn" aria-label="Close dialog">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="modal-description">Customize your tweet before posting. We've pre-filled the key details from the update.</p>
+                
+                <div class="tweet-textarea-wrapper">
+                    <textarea id="tweetContentInput" rows="5" placeholder="What's happening?" maxlength="500"></textarea>
+                    <div class="character-counter-wrapper">
+                        <span id="charCount">0</span>/280
+                    </div>
+                </div>
+
+                <div class="hashtag-selector">
+                    <span class="selector-label">Add quick tags:</span>
+                    <div class="hashtag-pills">
+                        <button class="hashtag-pill" data-tag="#BigQuery">#BigQuery</button>
+                        <button class="hashtag-pill" data-tag="#GoogleCloud">#GoogleCloud</button>
+                        <button class="hashtag-pill" data-tag="#GCP">#GCP</button>
+                        <button class="hashtag-pill" data-tag="#DataEngineering">#DataEngineering</button>
+                        <button class="hashtag-pill" data-tag="#DataScience">#DataScience</button>
+                        <button class="hashtag-pill" data-tag="#Gemini">#Gemini</button>
+                    </div>
+                </div>
+
+                <!-- Live Preview of Tweet -->
+                <div class="tweet-preview-container">
+                    <span class="preview-header">Live Preview</span>
+                    <div class="tweet-preview-card">
+                        <div class="tweet-preview-header">
+                            <img src="{{ url_for('static', filename='logo.jpg') }}" alt="Profile" class="tweet-preview-avatar">
+                            <div class="tweet-preview-user">
+                                <span class="tweet-preview-name">BigQuery Tracker</span>
+                                <span class="tweet-preview-handle">@bq_release_tracker</span>
+                            </div>
+                        </div>
+                        <div class="tweet-preview-body" id="tweetPreviewBody">
+                            <!-- Preview text rendered by JS -->
+                        </div>
+                        <div class="tweet-preview-footer">
+                            <span><i class="far fa-comment"></i> 0</span>
+                            <span><i class="fas fa-retweet"></i> 0</span>
+                            <span><i class="far fa-heart"></i> 0</span>
+                            <span><i class="far fa-share-square"></i></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modal-footer">
+                <button id="cancelTweetBtn" class="btn-outline">Cancel</button>
+                <button id="submitTweetBtn" class="btn-twitter">
+                    <i class="fab fa-twitter"></i> Tweet Now
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATIONS -->
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <!-- JavaScript Source -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
